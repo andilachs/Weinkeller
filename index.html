@@ -147,30 +147,32 @@
 <body class="text-cellar-900 min-h-screen flex flex-col antialiased selection:bg-bordeaux-800 selection:text-parchment-50 pb-[env(safe-area-inset-bottom)]">
 
     <!-- ====================================================================== -->
-    <!-- KOPFZEILE                                                              -->
+    <!-- KOPFZEILE (Auf iPhone zweizeilig & überlappungsfrei, auf Mac unverändert) -->
     <!-- ====================================================================== -->
     <header class="sticky top-0 z-30 bg-cellar-950/95 backdrop-blur-md text-parchment-50 border-b border-white/10 shadow-lg pt-[env(safe-area-inset-top)]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:h-[72px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
 
-            <!-- Links: Markenlogo, Titel sowie kompakte Icon-Buttons für Historie, Archiv & Cloud-Sync -->
-            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-bordeaux-700 to-bordeaux-950 ring-1 ring-inset ring-gold-400/40 flex items-center justify-center shadow-md shrink-0">
-                    <svg class="w-5 h-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M8 22h8"></path>
-                        <path d="M12 15v7"></path>
-                        <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"></path>
-                        <path d="M7.5 9h9" stroke-opacity="0.55"></path>
-                    </svg>
+            <!-- Zeile 1 auf iPhone / Linke Gruppe auf Mac: Markenlogo, Titel & kompakte Icon-Buttons -->
+            <div class="flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 min-w-0 w-full sm:w-auto">
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-bordeaux-700 to-bordeaux-950 ring-1 ring-inset ring-gold-400/40 flex items-center justify-center shadow-md shrink-0">
+                        <svg class="w-5 h-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 22h8"></path>
+                            <path d="M12 15v7"></path>
+                            <path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"></path>
+                            <path d="M7.5 9h9" stroke-opacity="0.55"></path>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0">
+                        <h1 class="font-serif text-xl sm:text-3xl font-bold tracking-tight text-parchment-50 leading-none truncate">
+                            Livandis Weinkeller
+                        </h1>
+                    </div>
                 </div>
 
-                <div class="min-w-0">
-                    <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-parchment-50 leading-none truncate">
-                        Livandis Weinkeller
-                    </h1>
-                </div>
-
-                <!-- Kompakte Icon-Buttons links: Log & Trink-Historie, Archiv & Cloud-Sync -->
-                <div class="flex items-center gap-1.5 pl-1.5 sm:pl-2.5 border-l border-white/10 shrink-0">
+                <!-- Kompakte Icon-Buttons: Log & Trink-Historie, Archiv & Cloud-Sync -->
+                <div class="flex items-center gap-1.5 pl-2 sm:pl-2.5 border-l border-white/10 shrink-0">
                     <button type="button" id="btnOpenActivityModal" title="Aktivitäts-Log & Trink-Historie" aria-label="Aktivitäts-Log & Trink-Historie" class="w-8 h-8 rounded-lg bg-white/[0.07] hover:bg-white/[0.15] active:scale-[0.97] text-gold-300 ring-1 ring-inset ring-white/15 transition-all duration-200 inline-flex items-center justify-center cursor-pointer">
                         <svg class="w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="12" cy="12" r="9"></circle>
@@ -187,8 +189,8 @@
                             </svg>
                         </button>
 
-                        <!-- Dropdown-Menü -->
-                        <div id="backupDropdownMenu" class="hidden absolute left-0 mt-2 w-72 rounded-2xl bg-white text-cellar-900 shadow-2xl ring-1 ring-cellar-900/10 py-2 z-50 animate-modal">
+                        <!-- Dropdown-Menü (auf iPhone rechtsbündig damit nichts abgeschnitten wird, auf Mac linksbündig) -->
+                        <div id="backupDropdownMenu" class="hidden absolute right-0 sm:right-auto sm:left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white text-cellar-900 shadow-2xl ring-1 ring-cellar-900/10 py-2 z-50 animate-modal">
                             <div class="px-4 py-2 border-b border-parchment-200 flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="text-[11px] font-bold uppercase tracking-wider text-bordeaux-800">Datenbank &amp; Sicherung</p>
@@ -281,7 +283,7 @@
                         </div>
                     </div>
 
-                    <!-- Cloud-Sync Status-Icon (dezent im exakt gleichen Stil) -->
+                    <!-- Cloud-Sync Status-Icon -->
                     <button type="button" id="btnHeaderCloudSync" title="Multi-Device Cloud-Sync (Mac & iPhone)" aria-label="Multi-Device Cloud-Sync" class="h-8 px-2 rounded-lg bg-white/[0.07] hover:bg-white/[0.15] active:scale-[0.97] text-parchment-200 hover:text-white ring-1 ring-inset ring-white/15 transition-all duration-200 inline-flex items-center gap-1.5 cursor-pointer">
                         <span id="headerCloudDot" class="w-2 h-2 rounded-full bg-parchment-300/50 shrink-0"></span>
                         <svg class="w-4 h-4 shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -292,11 +294,11 @@
                 </div>
             </div>
 
-            <!-- Rechts: Give me a Reason, Let God decide & Flasche einlagern -->
-            <div class="flex items-center gap-2 shrink-0">
+            <!-- Zeile 2 auf iPhone (3 gleichmäßige Buttons) / Rechte Gruppe auf Mac -->
+            <div class="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
 
                 <!-- Button: Give me a Reason -->
-                <button type="button" id="btnGiveMeAReason" title="Give me a Reason – Warum heute getrunken werden muss" class="h-10 px-3 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-bordeaux-900/75 hover:bg-bordeaux-800/90 active:scale-[0.98] text-parchment-50 ring-1 ring-inset ring-bordeaux-400/35 transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <button type="button" id="btnGiveMeAReason" title="Give me a Reason – Warum heute getrunken werden muss" class="h-9 sm:h-10 px-2 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-bordeaux-900/75 hover:bg-bordeaux-800/90 active:scale-[0.98] text-parchment-50 ring-1 ring-inset ring-bordeaux-400/35 transition-all duration-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
                     <svg class="w-4 h-4 text-gold-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
@@ -305,7 +307,7 @@
                 </button>
 
                 <!-- Button: Let God decide mit gefalteten Händen -->
-                <button type="button" id="btnLetGodDecide" class="h-10 px-3 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/[0.08] hover:bg-white/[0.14] active:scale-[0.98] text-gold-300 ring-1 ring-inset ring-gold-400/35 transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <button type="button" id="btnLetGodDecide" class="h-9 sm:h-10 px-2 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold bg-white/[0.08] hover:bg-white/[0.14] active:scale-[0.98] text-gold-300 ring-1 ring-inset ring-gold-400/35 transition-all duration-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M12 3v9"></path>
                         <path d="M12 3c-1.2 0-2 1.1-2 2.5V12l-3.6 3.2a2 2 0 0 0-.4 2.5L7.5 20l4.5-3.5"></path>
@@ -318,12 +320,13 @@
                 </button>
 
                 <!-- Primärer CTA: Flasche einlagern -->
-                <button type="button" id="btnOpenAddModal" class="h-10 px-3.5 sm:px-4 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-b from-gold-300 to-gold-500 hover:from-gold-300 hover:to-gold-400 active:scale-[0.98] text-cellar-950 shadow-md shadow-black/25 transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <button type="button" id="btnOpenAddModal" class="h-9 sm:h-10 px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-b from-gold-300 to-gold-500 hover:from-gold-300 hover:to-gold-400 active:scale-[0.98] text-cellar-950 shadow-md shadow-black/25 transition-all duration-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                         <line x1="12" y1="5" x2="12" y2="19"></line>
                         <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
-                    <span>Flasche einlagern</span>
+                    <span class="hidden sm:inline">Flasche einlagern</span>
+                    <span class="sm:hidden">Einlagern</span>
                 </button>
             </div>
         </div>
