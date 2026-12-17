@@ -333,7 +333,7 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center justify-between gap-2">
                                         <p class="font-semibold text-cellar-950 leading-tight">App aktualisieren</p>
-                                        <span id="menuAppVersionBadge" class="px-1.5 py-0.5 rounded-md bg-parchment-100 text-[10px] font-bold text-cellar-800/75 tabular-nums shrink-0">v4.8</span>
+                                        <span id="menuAppVersionBadge" class="px-1.5 py-0.5 rounded-md bg-parchment-100 text-[10px] font-bold text-cellar-800/75 tabular-nums shrink-0">v4.9</span>
                                     </div>
                                     <p class="text-[11px] text-cellar-800/65 leading-tight mt-0.5">Update prüfen &amp; neu laden</p>
                                 </div>
@@ -735,7 +735,7 @@
     <footer class="border-t border-parchment-300/70 bg-white/60 py-4 mt-8 safe-footer">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 text-xs text-cellar-800/65 text-center sm:text-left">
             <span id="footerSyncInfo">Livandis Weinkeller • Lokale Offline-Datenbank (IndexedDB)</span>
-            <span id="footerVersionLabel">Privates Weinarchiv &amp; Sommelier • v4.8</span>
+            <span id="footerVersionLabel">Privates Weinarchiv &amp; Sommelier • v4.9</span>
         </div>
     </footer>
 
@@ -1701,7 +1701,7 @@
         <div class="safe-modal-panel flex flex-col bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl ring-1 ring-cellar-900/10 overflow-hidden animate-modal">
             <div class="shrink-0 px-4 sm:px-6 py-4 bg-gradient-to-r from-cellar-950 via-bordeaux-950 to-cellar-900 text-parchment-50 flex items-center justify-between gap-2 border-b border-white/10">
                 <div class="min-w-0">
-                    <span id="appUpdateVersionBadge" class="text-[10px] font-bold uppercase tracking-widest text-gold-300 block">Installiert: v4.8</span>
+                    <span id="appUpdateVersionBadge" class="text-[10px] font-bold uppercase tracking-widest text-gold-300 block">Installiert: v4.9</span>
                     <h3 id="appUpdateModalTitle" class="font-serif text-xl font-bold leading-tight truncate">App aktualisieren</h3>
                 </div>
                 <button type="button" id="btnCloseAppUpdateModal" aria-label="Schließen" class="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white/10 hover:bg-white/20 text-parchment-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer">✕</button>
@@ -1774,42 +1774,39 @@
         // --------------------------------------------------------------------
         // 1. KONFIGURATION & GLOBALER ZUSTAND
         // --------------------------------------------------------------------
-        const APP_VERSION = '4.8';
+        const APP_VERSION = '4.9';
         const DB_NAME = 'LivandisWeinkellerDB';
         const DB_VERSION = 1;
         const STORE_WINES = 'wines';
         const STORE_META = 'meta';
-        const CLOUD_SYNC_LS_KEY = 'livandis_cloud_sync_config_v1';
+        const CLOUD_SYNC_LS_KEY = 'livandis_cloud_sync_v1';
         const MOBILE_DASH_LS_KEY = 'livandis_mobile_dash_open';
 
         let db = null;
         let allWines = [];
         let wishlistItems = [];
         let activityLog = [];
-        let localDataUpdatedAt = 0;
-
-        let activeActivityTab = 'drunk';
+        let activeActivityTab = 'drunk'; // 'drunk' | 'all'
         let activityLogFilter = 'ALL';
-
         let currentPhotoDataUrl = null;
         let currentWishlistPhotoDataUrl = null;
-        let selectedWishlistRatingValue = null;
-        let currentMoveToCellarId = null;
-
         let currentDetailWineId = null;
         let currentDetailSource = 'cellar'; // 'cellar' | 'wishlist'
         let currentGodChosenWineId = null;
         let currentRatingWineId = null;
-        let currentRatingSource = 'cellar';
+        let currentRatingSource = 'cellar'; // 'cellar' | 'wishlist'
         let selectedRatingValue = null;
+        let selectedWishlistRatingValue = null;
+        let currentMoveToCellarId = null;
+        let localDataUpdatedAt = 0;
 
-        // File System Access API Status
+        // File System Access API Status (Mac/Desktop)
         const supportsFileSystemAccess = typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
         let linkedFileHandle = null;
-        let syncStatus = 'browser_only';
+        let syncStatus = 'browser_only'; // 'browser_only' | 'needs_permission' | 'synced'
         let lastSyncTimestamp = null;
 
-        // Cloud-Sync (GitHub Gist) Status
+        // Cloud-Sync Status (Privates GitHub Gist)
         let cloudSyncConfig = {
             enabled: false,
             token: '',
@@ -1819,8 +1816,12 @@
             lastRemoteRevision: 0
         };
         let cloudSyncState = 'idle'; // 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
+        let cloudSyncLastError = '';
+        let cloudSyncLastPayloadBytes = 0;
         let cloudPushTimer = null;
         let isCloudSyncRunning = false;
+        let pendingCloudPush = false;
+        let pendingCloudPushSilent = true;
 
         // Filter & Ansicht
         const state = {
@@ -1831,7 +1832,7 @@
             vintageFilter: 'ALL',
             searchQuery: '',
             sortBy: 'newest',
-            viewMode: 'grid'
+            viewMode: 'grid' // 'grid' | 'list'
         };
 
         // Kuratierter Referenzkatalog für schnelle Suche
@@ -1870,25 +1871,32 @@
         ];
 
         // --------------------------------------------------------------------
-        // 2. SICHERE SPEICHER- & HILFSFUNKTIONEN
+        // 2. HILFSFUNKTIONEN (STORAGE, FLAGGEN, FARBEN, BEWERTUNG, BILDKOMPRIMIERUNG)
         // --------------------------------------------------------------------
         function safeLocalStorageGet(key) {
-            try { return window.localStorage.getItem(key); } catch (_) { return null; }
-        }
-        function safeLocalStorageSet(key, value) {
-            try { window.localStorage.setItem(key, value); } catch (_) {}
-        }
-        function safeLocalStorageRemove(key) {
-            try { window.localStorage.removeItem(key); } catch (_) {}
+            try {
+                return window.localStorage.getItem(key);
+            } catch (_) {
+                return null;
+            }
         }
 
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+        function safeLocalStorageSet(key, value) {
+            try {
+                window.localStorage.setItem(key, value);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function safeLocalStorageRemove(key) {
+            try {
+                window.localStorage.removeItem(key);
+                return true;
+            } catch (_) {
+                return false;
+            }
         }
 
         function normalizeCountryName(raw) {
@@ -1896,7 +1904,7 @@
             const t = String(raw).trim().toLowerCase();
             const aliases = [
                 { canonical: 'Deutschland', keys: ['deutschland', 'germany', 'allemagne', 'germania', 'mosel', 'rheingau', 'rheinhessen', 'pfalz', 'baden', 'franken', 'ahr', 'nahe', 'württemberg', 'saar'] },
-                { canonical: 'Frankreich', keys: ['frankreich', 'france', 'francia', 'bordeaux', 'burgund', 'bourgogne', 'champagne', 'rhône', 'rhone', 'loire', 'elsass', 'alsace', 'provence', 'languedoc', 'chablis', 'sancerre', 'pauillac', 'saint-émilion', 'bandol'] },
+                { canonical: 'Frankreich', keys: ['frankreich', 'france', 'francia', 'bordeaux', 'burgund', 'bourgogne', 'champagne', 'rhône', 'rhone', 'loire', 'elsass', 'alsace', 'provence', 'languedoc', 'chablis', 'sancerre', 'pauillac', 'saint-émilion'] },
                 { canonical: 'Italien', keys: ['italien', 'italy', 'italia', 'toskana', 'toscana', 'tuscany', 'piemont', 'piedmont', 'sizilien', 'sicilia', 'sicily', 'ätna', 'etna', 'venetien', 'veneto', 'südtirol', 'alto adige', 'lugana', 'lombardei', 'apulien', 'puglia', 'barolo', 'barbaresco', 'chianti', 'brunello', 'bolgheri', 'valpolicella'] },
                 { canonical: 'Spanien', keys: ['spanien', 'spain', 'españa', 'espana', 'rioja', 'ribera del duero', 'priorat', 'rías baixas', 'rueda', 'jerez', 'penedès', 'toro'] },
                 { canonical: 'Portugal', keys: ['portugal', 'douro', 'alentejo', 'vinho verde', 'dão', 'dao', 'porto', 'madeira'] },
@@ -2007,22 +2015,52 @@
         }
 
         function formatWineType(type) {
-            const map = { Red: 'Rotwein', White: 'Weißwein', Sparkling: 'Schaumwein', 'Rosé': 'Rosé' };
+            const map = {
+                Red: 'Rotwein',
+                White: 'Weißwein',
+                Sparkling: 'Schaumwein',
+                'Rosé': 'Rosé'
+            };
             return map[type] || type;
         }
 
         function getWineTypeStyle(type) {
             switch (type) {
                 case 'Red':
-                    return { badge: 'bg-bordeaux-100 text-bordeaux-900 ring-1 ring-inset ring-bordeaux-300/70', bottleFill: '#7f1f3d', foilFill: '#d7b362', bgGradient: 'from-cellar-950 via-bordeaux-950 to-cellar-900' };
+                    return {
+                        badge: 'bg-bordeaux-100 text-bordeaux-900 ring-1 ring-inset ring-bordeaux-300/70',
+                        bottleFill: '#7f1f3d',
+                        foilFill: '#d7b362',
+                        bgGradient: 'from-cellar-950 via-bordeaux-950 to-cellar-900'
+                    };
                 case 'White':
-                    return { badge: 'bg-amber-100/90 text-amber-950 ring-1 ring-inset ring-amber-300/80', bottleFill: '#c9a64c', foilFill: '#f3e5ab', bgGradient: 'from-cellar-900 via-amber-950/85 to-cellar-950' };
+                    return {
+                        badge: 'bg-amber-100/90 text-amber-950 ring-1 ring-inset ring-amber-300/80',
+                        bottleFill: '#c9a64c',
+                        foilFill: '#f3e5ab',
+                        bgGradient: 'from-cellar-900 via-amber-950/85 to-cellar-950'
+                    };
                 case 'Sparkling':
-                    return { badge: 'bg-yellow-100 text-yellow-950 ring-1 ring-inset ring-yellow-300/80', bottleFill: '#2f4f3e', foilFill: '#e8cd8c', bgGradient: 'from-cellar-950 via-emerald-950/80 to-cellar-900' };
+                    return {
+                        badge: 'bg-yellow-100 text-yellow-950 ring-1 ring-inset ring-yellow-300/80',
+                        bottleFill: '#2f4f3e',
+                        foilFill: '#e8cd8c',
+                        bgGradient: 'from-cellar-950 via-emerald-950/80 to-cellar-900'
+                    };
                 case 'Rosé':
-                    return { badge: 'bg-rose-100 text-rose-900 ring-1 ring-inset ring-rose-300/80', bottleFill: '#d97b8c', foilFill: '#f7d6dc', bgGradient: 'from-cellar-900 via-rose-950/85 to-cellar-950' };
+                    return {
+                        badge: 'bg-rose-100 text-rose-900 ring-1 ring-inset ring-rose-300/80',
+                        bottleFill: '#d97b8c',
+                        foilFill: '#f7d6dc',
+                        bgGradient: 'from-cellar-900 via-rose-950/85 to-cellar-950'
+                    };
                 default:
-                    return { badge: 'bg-parchment-200 text-cellar-900', bottleFill: '#7f1f3d', foilFill: '#d7b362', bgGradient: 'from-cellar-950 to-cellar-900' };
+                    return {
+                        badge: 'bg-parchment-200 text-cellar-900',
+                        bottleFill: '#7f1f3d',
+                        foilFill: '#d7b362',
+                        bgGradient: 'from-cellar-950 to-cellar-900'
+                    };
             }
         }
 
@@ -2039,6 +2077,15 @@
                     <line x1="33" y1="100" x2="47" y2="100" stroke="#bd9440" stroke-width="1"/>
                 </svg>
             `;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function inferWineTypeFromText(text) {
@@ -2091,19 +2138,28 @@
         function cleanExtractedGrapeList(rawGrapeText) {
             if (!rawGrapeText) return '';
             const noiseWords = /^(rebsorten?|traubensorten?|trauben|grapes?|grape variet(?:y|ies)|wein|wine|style|region|land|country|rating|price|preis|mehr|more|anzeigen|show|alle|all|explore|discover|entdecken|winery|weingut|vintage|jahrgang|allergens|sulfites|alcohol|food|pairings|similar|reviews|bewertungen|vivino|image|red|white|rosé|rose|sparkling)$/i;
+
             const withoutParens = String(rawGrapeText)
                 .replace(/<[^>]+>/g, ' ')
                 .replace(/!\[(?:Image\s*\d*\s*:\s*)?([^\]]*)\]\([^)]+\)/gi, '$1')
                 .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
                 .replace(/https?:\/\/\S+/gi, ' ')
                 .replace(/\([^)]*\)/g, ' ');
+
             const sanitized = withoutParens
                 .replace(/[\[\]()*#_`|<>]+/g, ' ')
                 .replace(/\b\d{1,3}\s*%/g, ' ');
+
             const parts = sanitized
                 .split(/[,\/;•·\n]+|\s+und\s+|\s+and\s+|\s*&\s*/i)
                 .map(s => s.replace(/^[\s.,;:\-–—]+|[\s.,;:\-–—]+$/g, '').replace(/\s+/g, ' ').trim())
-                .filter(s => s.length >= 3 && s.length <= 38 && !/\d|:|http|www\.|vivino/i.test(s) && !noiseWords.test(s));
+                .filter(s => {
+                    if (s.length < 3 || s.length > 38) return false;
+                    if (/\d|:|http|www\.|vivino/i.test(s)) return false;
+                    if (noiseWords.test(s)) return false;
+                    return true;
+                });
+
             const unique = [];
             const seen = new Set();
             for (const p of parts) {
@@ -2118,6 +2174,10 @@
 
         function compressImageFile(fileOrBlob, maxDimension = 480, quality = 0.8) {
             return new Promise((resolve, reject) => {
+                if (!fileOrBlob) {
+                    reject(new Error('Keine Bilddatei übergeben.'));
+                    return;
+                }
                 const reader = new FileReader();
                 reader.onload = (event) => {
                     const img = new Image();
@@ -2125,7 +2185,7 @@
                         try {
                             let { width, height } = img;
                             if (!width || !height) {
-                                reject(new Error('Ungültige Bildgröße.'));
+                                reject(new Error('Ungültige Bildabmessungen.'));
                                 return;
                             }
                             if (width > maxDimension || height > maxDimension) {
@@ -2142,7 +2202,7 @@
                             canvas.height = height;
                             const ctx = canvas.getContext('2d');
                             if (!ctx) {
-                                reject(new Error('Canvas nicht verfügbar.'));
+                                reject(new Error('Canvas-Kontext nicht verfügbar.'));
                                 return;
                             }
                             ctx.drawImage(img, 0, 0, width, height);
@@ -2161,25 +2221,29 @@
 
         function normalizeVivinoImageUrl(rawUrl) {
             if (!rawUrl) return '';
-            let clean = String(rawUrl)
-                .trim()
-                .replace(/\\u002F/gi, '/')
-                .replace(/\\\//g, '/')
-                .replace(/&amp;/gi, '&')
-                .replace(/^["']|["')\]>]+$/g, '');
+            let clean = typeof rawUrl === 'string'
+                ? rawUrl
+                : (typeof rawUrl === 'object' && rawUrl.url ? String(rawUrl.url) : String(rawUrl));
+            clean = clean.trim().replace(/^["']|["')\]>]+$/g, '');
             if (clean.startsWith('//')) clean = 'https:' + clean;
-            if (!/^https?:\/\//i.test(clean)) return '';
-            if (/avatar|logo|icon|badge|default_label|flag|app-store|google-play|sprite/i.test(clean)) return '';
-            // Kleine Vorschaubilder ggf. auf größere Flaschenversion heben
-            clean = clean.replace(/(_pb_)?x\d{2,3}\./i, '$1x600.');
+            if (!clean.startsWith('http')) return '';
+            if (/avatar|logo|icon|badge|default_label|flag|app-store|google-play/i.test(clean)) return '';
             return clean;
         }
 
         function getWinePhoto(wine) {
             if (!wine || typeof wine !== 'object') return null;
             const candidate =
-                wine.photoDataUrl || wine.photo || wine.image || wine.photoData ||
-                wine.imageData || wine.imageDataUrl || wine.photoUrl || wine.imageUrl || wine.picture || null;
+                wine.photoDataUrl ||
+                wine.photo ||
+                wine.image ||
+                wine.photoData ||
+                wine.imageData ||
+                wine.imageDataUrl ||
+                wine.photoUrl ||
+                wine.imageUrl ||
+                wine.picture ||
+                null;
             return (typeof candidate === 'string' && candidate.trim().length > 0) ? candidate : null;
         }
 
@@ -2195,7 +2259,9 @@
             } else {
                 normalized.personalRating = null;
             }
-            normalized.personalNote = (typeof wine.personalNote === 'string' && wine.personalNote.trim()) ? wine.personalNote.trim() : '';
+            normalized.personalNote = (typeof wine.personalNote === 'string' && wine.personalNote.trim())
+                ? wine.personalNote.trim()
+                : '';
 
             const rawLastDrunk = wine.lastDrunkAt || wine.lastDrunk || null;
             if (rawLastDrunk) {
@@ -2218,14 +2284,37 @@
         }
 
         function normalizeWishlistRecord(item) {
-            const base = normalizeWineRecord(item);
-            if (!base) return base;
-            base.id = base.id || ('wl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
-            base.type = base.type || 'Red';
-            base.bottles = 0;
-            base.createdAt = Number(base.createdAt) || Date.now();
-            base.updatedAt = Number(base.updatedAt) || base.createdAt;
-            return base;
+            if (!item || typeof item !== 'object') return item;
+            const normalized = { ...item };
+            normalized.photoDataUrl = getWinePhoto(item);
+
+            const rawPersonal = item.personalRating;
+            if (rawPersonal !== undefined && rawPersonal !== null && rawPersonal !== '') {
+                const parsed = Math.round(Number(rawPersonal));
+                normalized.personalRating = (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 10) ? parsed : null;
+            } else {
+                normalized.personalRating = null;
+            }
+            normalized.personalNote = (typeof item.personalNote === 'string' && item.personalNote.trim())
+                ? item.personalNote.trim()
+                : ((typeof item.note === 'string' && item.note.trim()) ? item.note.trim() : '');
+            normalized.country = typeof item.country === 'string' ? item.country.trim() : '';
+            normalized.grape = typeof item.grape === 'string' ? item.grape.trim() : '';
+            normalized.type = item.type || 'Red';
+            normalized.vintage = item.vintage ?? 'NV';
+            normalized.createdAt = Number(item.createdAt) || Date.now();
+            normalized.updatedAt = Number(item.updatedAt) || normalized.createdAt;
+
+            delete normalized.photo;
+            delete normalized.image;
+            delete normalized.photoData;
+            delete normalized.imageData;
+            delete normalized.imageDataUrl;
+            delete normalized.photoUrl;
+            delete normalized.imageUrl;
+            delete normalized.picture;
+            delete normalized.note;
+            return normalized;
         }
 
         function getPersonalRating(wine) {
@@ -2268,25 +2357,26 @@
 
         function renderPersonalRatingPillHtml(wine, size = 'sm', source = 'cellar') {
             const score = getPersonalRating(wine);
-            const padCls = size === 'md' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[10px]';
+            const isWishlist = source === 'wishlist';
 
             if (score !== null) {
                 const st = getPersonalRatingStyle(score);
+                const padCls = size === 'md' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[10px]';
                 const noteHint = wine.personalNote ? ` — „${wine.personalNote}“` : '';
                 return `<button type="button" data-action="rate" data-source="${escapeHtml(source)}" data-id="${escapeHtml(wine.id)}" title="Eigene Bewertung: ${escapeHtml(st.label + noteHint)} (Klicken zum Ändern)" style="background-color: ${st.bg}; color: ${st.text}; border-color: ${st.border};" class="card-action-btn ${padCls} rounded-full font-extrabold border shadow-sm inline-flex items-center gap-0.5 cursor-pointer hover:brightness-110 transition-all shrink-0"><span>★</span><span>${score}/10</span></button>`;
             }
 
-            if (source === 'cellar' && hasWineBeenDrunk(wine)) {
-                return `<button type="button" data-action="rate" data-source="cellar" data-id="${escapeHtml(wine.id)}" title="Getrunkenen Wein bewerten (1–10)" class="card-action-btn ${padCls} rounded-full font-bold bg-cellar-950/80 hover:bg-cellar-950 text-gold-300 ring-1 ring-gold-400/50 backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 cursor-pointer transition-all shrink-0"><span>★</span><span>Bewerten</span></button>`;
+            if (!isWishlist && hasWineBeenDrunk(wine)) {
+                const padCls = size === 'md' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[10px]';
+                return `<button type="button" data-action="rate" data-source="${escapeHtml(source)}" data-id="${escapeHtml(wine.id)}" title="Getrunkenen Wein bewerten (1–10)" class="card-action-btn ${padCls} rounded-full font-bold bg-cellar-950/80 hover:bg-cellar-950 text-gold-300 ring-1 ring-gold-400/50 backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 cursor-pointer transition-all shrink-0"><span>★</span><span>Bewerten</span></button>`;
             }
 
             return '';
         }
 
-        // Paralleles Proxy-Race für das Flaschenfoto (deutlich schneller beim ersten Versuch)
-        async function fetchRemoteImageAsDataUrl(imageUrl) {
+        function fetchRemoteImageAsDataUrl(imageUrl) {
             const cleanUrl = normalizeVivinoImageUrl(imageUrl);
-            if (!cleanUrl) return null;
+            if (!cleanUrl) return Promise.resolve(null);
 
             const candidateUrls = [
                 `https://wsrv.nl/?url=${encodeURIComponent(cleanUrl)}&w=480&output=jpg&q=82`,
@@ -2295,49 +2385,56 @@
                 cleanUrl
             ];
 
-            const attempts = candidateUrls.map(async (url) => {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 7000);
-                try {
-                    const resp = await fetch(url, { signal: controller.signal });
-                    clearTimeout(timer);
-                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                    const blob = await resp.blob();
-                    if (!blob || blob.size < 400 || (blob.type && /text\/html/i.test(blob.type))) {
-                        throw new Error('Kein Bild');
-                    }
-                    const compressed = await compressImageFile(blob, 480, 0.82);
-                    if (compressed && compressed.startsWith('data:image')) {
-                        return compressed;
-                    }
-                    throw new Error('Komprimierung fehlgeschlagen');
-                } catch (err) {
-                    clearTimeout(timer);
-                    throw err;
-                }
-            });
+            return new Promise((resolve) => {
+                let settled = false;
+                let remaining = candidateUrls.length;
 
-            try {
-                if (typeof Promise.any === 'function') {
-                    return await Promise.any(attempts);
-                }
-                for (const p of attempts) {
+                const finishAttempt = () => {
+                    remaining -= 1;
+                    if (!settled && remaining <= 0) {
+                        settled = true;
+                        resolve(null);
+                    }
+                };
+
+                candidateUrls.forEach(async (url) => {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 7000);
                     try {
-                        const res = await p;
-                        if (res) return res;
-                    } catch (_) {}
-                }
-                return null;
-            } catch (_) {
-                return null;
-            }
+                        const resp = await fetch(url, { signal: controller.signal });
+                        clearTimeout(timer);
+                        if (!resp.ok || settled) {
+                            finishAttempt();
+                            return;
+                        }
+                        const blob = await resp.blob();
+                        if (!blob || blob.size < 400 || settled) {
+                            finishAttempt();
+                            return;
+                        }
+                        const compressed = await compressImageFile(blob, 480, 0.8);
+                        if (!settled && compressed && compressed.startsWith('data:image')) {
+                            settled = true;
+                            resolve(compressed);
+                            return;
+                        }
+                    } catch (_) {
+                        clearTimeout(timer);
+                    }
+                    finishAttempt();
+                });
+            });
         }
 
         // --------------------------------------------------------------------
-        // 3. INDEXEDDB & LOKALE DATEI-SYNCHRONISIERUNG
+        // 3. INDEXEDDB, PAYLOAD-HILFEN & LOKALE DATEI-SYNCHRONISIERUNG
         // --------------------------------------------------------------------
         function openDatabase() {
             return new Promise((resolve, reject) => {
+                if (typeof indexedDB === 'undefined') {
+                    reject(new Error('IndexedDB nicht verfügbar.'));
+                    return;
+                }
                 const request = indexedDB.open(DB_NAME, DB_VERSION);
                 request.onupgradeneeded = (event) => {
                     const database = event.target.result;
@@ -2357,52 +2454,68 @@
         }
 
         function dbGetAllWines() {
+            if (!db) return Promise.resolve([]);
             return new Promise((resolve, reject) => {
-                if (!db) { resolve([]); return; }
-                const tx = db.transaction(STORE_WINES, 'readonly');
-                const req = tx.objectStore(STORE_WINES).getAll();
-                req.onsuccess = () => resolve((req.result || []).map(normalizeWineRecord));
-                req.onerror = () => reject(req.error);
+                try {
+                    const tx = db.transaction(STORE_WINES, 'readonly');
+                    const req = tx.objectStore(STORE_WINES).getAll();
+                    req.onsuccess = () => resolve((req.result || []).map(normalizeWineRecord));
+                    req.onerror = () => reject(req.error);
+                } catch (err) {
+                    reject(err);
+                }
             });
         }
 
         function dbPutWine(wine) {
-            return new Promise((resolve, reject) => {
-                if (!db) { resolve(); return; }
-                const tx = db.transaction(STORE_WINES, 'readwrite');
-                const req = tx.objectStore(STORE_WINES).put(normalizeWineRecord(wine));
-                req.onsuccess = () => resolve();
-                req.onerror = () => reject(req.error);
+            if (!db) return Promise.resolve();
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(STORE_WINES, 'readwrite');
+                    const req = tx.objectStore(STORE_WINES).put(wine);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => resolve();
+                } catch (_) {
+                    resolve();
+                }
             });
         }
 
         function dbDeleteWine(id) {
-            return new Promise((resolve, reject) => {
-                if (!db) { resolve(); return; }
-                const tx = db.transaction(STORE_WINES, 'readwrite');
-                const req = tx.objectStore(STORE_WINES).delete(id);
-                req.onsuccess = () => resolve();
-                req.onerror = () => reject(req.error);
+            if (!db) return Promise.resolve();
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(STORE_WINES, 'readwrite');
+                    const req = tx.objectStore(STORE_WINES).delete(id);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => resolve();
+                } catch (_) {
+                    resolve();
+                }
             });
         }
 
         function dbClearAndReplaceWines(winesArray) {
-            return new Promise((resolve, reject) => {
-                if (!db) { resolve(); return; }
-                const tx = db.transaction(STORE_WINES, 'readwrite');
-                const store = tx.objectStore(STORE_WINES);
-                store.clear();
-                for (const w of winesArray) {
-                    store.put(normalizeWineRecord(w));
+            if (!db) return Promise.resolve();
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(STORE_WINES, 'readwrite');
+                    const store = tx.objectStore(STORE_WINES);
+                    store.clear();
+                    for (const w of winesArray) {
+                        store.put(normalizeWineRecord(w));
+                    }
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                } catch (_) {
+                    resolve();
                 }
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error);
             });
         }
 
         function dbGetMeta(key) {
+            if (!db) return Promise.resolve(null);
             return new Promise((resolve) => {
-                if (!db) { resolve(null); return; }
                 try {
                     const tx = db.transaction(STORE_META, 'readonly');
                     const req = tx.objectStore(STORE_META).get(key);
@@ -2415,8 +2528,8 @@
         }
 
         function dbSetMeta(key, value) {
+            if (!db) return Promise.resolve();
             return new Promise((resolve) => {
-                if (!db) { resolve(); return; }
                 try {
                     const tx = db.transaction(STORE_META, 'readwrite');
                     tx.objectStore(STORE_META).put({ key, value });
@@ -2429,8 +2542,8 @@
         }
 
         function dbDeleteMeta(key) {
+            if (!db) return Promise.resolve();
             return new Promise((resolve) => {
-                if (!db) { resolve(); return; }
                 try {
                     const tx = db.transaction(STORE_META, 'readwrite');
                     tx.objectStore(STORE_META).delete(key);
@@ -2443,12 +2556,13 @@
         }
 
         function buildExportPayload() {
-            const revisionTs = localDataUpdatedAt || Date.now();
+            const rev = Number(localDataUpdatedAt) > 0 ? Number(localDataUpdatedAt) : Date.now();
+            localDataUpdatedAt = rev;
             return {
                 app: 'Livandis Weinkeller',
                 version: 4,
-                exportedAt: new Date(revisionTs).toISOString(),
-                revision: revisionTs,
+                revision: rev,
+                exportedAt: new Date().toISOString(),
                 wines: allWines.map(normalizeWineRecord),
                 wishlist: wishlistItems.map(normalizeWishlistRecord),
                 activityLog
@@ -2456,25 +2570,32 @@
         }
 
         async function applyImportedPayload(parsed) {
-            const importedWines = Array.isArray(parsed) ? parsed : (parsed?.wines || []);
-            if (Array.isArray(importedWines)) {
-                allWines = importedWines.map(normalizeWineRecord);
-                await dbClearAndReplaceWines(allWines);
+            const importedWines = Array.isArray(parsed)
+                ? parsed
+                : (Array.isArray(parsed?.wines) ? parsed.wines : null);
+            if (!importedWines) {
+                throw new Error('Ungültiges Backup-Format.');
             }
+
+            allWines = importedWines.map(normalizeWineRecord);
+            await dbClearAndReplaceWines(allWines);
+
             if (parsed && Array.isArray(parsed.wishlist)) {
                 wishlistItems = parsed.wishlist.map(normalizeWishlistRecord);
                 await dbSetMeta('wishlist', wishlistItems);
             }
+
             if (parsed && Array.isArray(parsed.activityLog)) {
                 activityLog = parsed.activityLog;
                 await dbSetMeta('activityLog', activityLog);
             }
+
             await syncLastDrunkTimestampsFromLogs(true);
-            const remoteTs = parsed?.revision
-                ? Number(parsed.revision)
-                : (parsed?.exportedAt ? new Date(parsed.exportedAt).getTime() : 0);
-            if (!Number.isNaN(remoteTs) && remoteTs > 0) {
-                localDataUpdatedAt = remoteTs;
+
+            const parsedRev = Number(parsed?.revision) ||
+                (parsed?.exportedAt ? new Date(parsed.exportedAt).getTime() : 0);
+            if (!Number.isNaN(parsedRev) && parsedRev > 0) {
+                localDataUpdatedAt = parsedRev;
                 await dbSetMeta('localDataUpdatedAt', localDataUpdatedAt);
             }
         }
@@ -2482,15 +2603,15 @@
         function onLocalDataMutated() {
             localDataUpdatedAt = Date.now();
             dbSetMeta('localDataUpdatedAt', localDataUpdatedAt);
-            if (cloudSyncConfig.enabled) {
-                cloudSyncState = 'syncing';
-                updateCloudSyncUI();
-                if (cloudPushTimer) clearTimeout(cloudPushTimer);
-                cloudPushTimer = setTimeout(() => {
-                    cloudPushTimer = null;
-                    pushToCloudGist(true);
-                }, 1500);
+
+            if (!cloudSyncConfig.enabled) return;
+            if (cloudPushTimer) {
+                clearTimeout(cloudPushTimer);
             }
+            cloudPushTimer = setTimeout(() => {
+                cloudPushTimer = null;
+                pushToCloudGist(true);
+            }, 1500);
         }
 
         function updateSyncUI() {
@@ -2499,28 +2620,46 @@
             const btnDisconnect = document.getElementById('btnDisconnectFile');
             const footerInfo = document.getElementById('footerSyncInfo');
 
-            if (cloudSyncConfig.enabled && cloudSyncState === 'synced') {
-                const t = cloudSyncConfig.lastSyncAt
-                    ? new Date(cloudSyncConfig.lastSyncAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-                    : 'aktiv';
-                if (menuTime) menuTime.textContent = `Cloud-Sync aktiv (${t} Uhr)`;
-                if (footerInfo) footerInfo.textContent = `Livandis Weinkeller • Cloud-Sync aktiv (${t} Uhr)`;
-            } else if (linkedFileHandle && syncStatus === 'synced') {
+            if (linkedFileHandle && syncStatus === 'synced') {
                 const timeStr = lastSyncTimestamp
                     ? new Date(lastSyncTimestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
                     : 'aktiv';
                 if (menuTime) menuTime.textContent = `Datei: ${linkedFileHandle.name} (${timeStr})`;
-                if (footerInfo) footerInfo.textContent = `Livandis Weinkeller • Verbunden mit ${linkedFileHandle.name}`;
+                btnForce?.classList.remove('hidden');
+                btnDisconnect?.classList.remove('hidden');
+                if (footerInfo) {
+                    footerInfo.textContent = cloudSyncConfig.enabled
+                        ? `Livandis Weinkeller • Cloud-Sync & ${linkedFileHandle.name}`
+                        : `Livandis Weinkeller • Verbunden mit ${linkedFileHandle.name}`;
+                }
             } else if (linkedFileHandle && syncStatus === 'needs_permission') {
                 if (menuTime) menuTime.textContent = `Datei bereit: ${linkedFileHandle.name}`;
-                if (footerInfo) footerInfo.textContent = 'Livandis Weinkeller • Lokaler Browser-Speicher (IndexedDB)';
+                btnForce?.classList.add('hidden');
+                btnDisconnect?.classList.remove('hidden');
+                if (footerInfo) {
+                    footerInfo.textContent = cloudSyncConfig.enabled
+                        ? 'Livandis Weinkeller • Cloud-Sync (GitHub Gist) aktiv'
+                        : 'Livandis Weinkeller • Lokaler Browser-Speicher (IndexedDB)';
+                }
+            } else if (cloudSyncConfig.enabled) {
+                const tStr = cloudSyncConfig.lastSyncAt
+                    ? new Date(cloudSyncConfig.lastSyncAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+                    : 'aktiv';
+                const statusLabel = cloudSyncState === 'error'
+                    ? 'Cloud-Sync Fehler'
+                    : (cloudSyncState === 'offline' ? 'Offline (lokal)' : `Cloud-Sync (${tStr})`);
+                if (menuTime) menuTime.textContent = statusLabel;
+                btnForce?.classList.add('hidden');
+                btnDisconnect?.classList.add('hidden');
+                if (footerInfo) {
+                    footerInfo.textContent = `Livandis Weinkeller • ${cloudSyncState === 'error' ? 'Cloud-Sync Fehler — lokal gesichert' : 'Cloud-Sync (GitHub Gist) aktiv'}`;
+                }
             } else {
-                if (menuTime) menuTime.textContent = 'Lokaler Browser-Speicher aktiv';
+                if (menuTime) menuTime.textContent = 'Lokaler Browser-Speicher (IndexedDB) aktiv';
+                btnForce?.classList.add('hidden');
+                btnDisconnect?.classList.add('hidden');
                 if (footerInfo) footerInfo.textContent = 'Livandis Weinkeller • Lokale Offline-Datenbank (IndexedDB)';
             }
-
-            if (btnForce) btnForce.classList.toggle('hidden', !(linkedFileHandle && syncStatus === 'synced'));
-            if (btnDisconnect) btnDisconnect.classList.toggle('hidden', !linkedFileHandle);
         }
 
         async function writeAllWinesToLinkedFile(silent = true) {
@@ -2540,10 +2679,12 @@
                 syncStatus = 'synced';
                 lastSyncTimestamp = Date.now();
                 updateSyncUI();
-                if (!silent) showToast(`In „${linkedFileHandle.name}“ gespeichert.`, 'success');
+                if (!silent) {
+                    showToast(`In „${linkedFileHandle.name}“ gespeichert.`, 'success');
+                }
                 return true;
             } catch (err) {
-                console.warn('Auto-Sync Datei-Fehler:', err);
+                console.warn('Auto-Sync Fehler:', err);
                 syncStatus = 'needs_permission';
                 updateSyncUI();
                 return false;
@@ -2552,11 +2693,10 @@
 
         async function connectLocalJsonFile() {
             if (!supportsFileSystemAccess) {
-                showToast('Ihr Browser unterstützt kein direktes Datei-Auto-Sync. Nutzen Sie Cloud-Sync oder „Backup exportieren (.json)“.', 'warning');
+                showToast('Ihr Browser unterstützt kein direktes Datei-Auto-Sync. Nutzen Sie stattdessen „Backup exportieren (.json)“.', 'warning');
                 return;
             }
             try {
-                let handle = null;
                 const choice = await showConfirmDialog({
                     title: 'Lokale JSON-Datei verknüpfen',
                     message: 'Möchten Sie eine bereits vorhandene Weinkeller-JSON-Datei öffnen oder eine neue Datei anlegen?',
@@ -2565,6 +2705,7 @@
                 });
                 if (!choice) return;
 
+                let handle = null;
                 if (choice === 'primary') {
                     const [picked] = await window.showOpenFilePicker({
                         types: [{ description: 'JSON-Weinkeller-Datei', accept: { 'application/json': ['.json'] } }]
@@ -2590,7 +2731,6 @@
                 linkedFileHandle = handle;
                 await dbSetMeta('linkedFileHandle', handle);
                 await writeAllWinesToLinkedFile(true);
-                onLocalDataMutated();
                 document.getElementById('reconnectBanner')?.classList.add('hidden');
                 refreshAllUI();
                 showToast(`Verknüpft mit „${handle.name}“.`, 'success');
@@ -2612,7 +2752,11 @@
                 const file = await linkedFileHandle.getFile();
                 const text = await file.text();
                 if (text.trim()) {
-                    await applyImportedPayload(JSON.parse(text));
+                    const parsed = JSON.parse(text);
+                    const fileWines = Array.isArray(parsed) ? parsed : (parsed.wines || []);
+                    if ((Array.isArray(fileWines) && fileWines.length > 0) || (Array.isArray(parsed?.wishlist) && parsed.wishlist.length > 0)) {
+                        await applyImportedPayload(parsed);
+                    }
                 }
                 syncStatus = 'synced';
                 lastSyncTimestamp = Date.now();
@@ -2638,6 +2782,123 @@
         // --------------------------------------------------------------------
         // 3B. CLOUD-SYNC (PRIVATES GITHUB GIST + 1-KLICK SETUP-LINK)
         // --------------------------------------------------------------------
+        // Token & Gist-ID gegen Copy/Paste-Fehler (Leerzeichen, "Bearer ", komplette Gist-URL) bereinigen
+        function normalizeCloudToken(raw) {
+            return String(raw || '')
+                .trim()
+                .replace(/^(?:Bearer|token)\s+/i, '')
+                .replace(/\s+/g, '');
+        }
+
+        function normalizeGistId(raw) {
+            const trimmed = String(raw || '').trim();
+            if (!trimmed) return '';
+            const urlMatch = trimmed.match(/gist\.(?:github|githubusercontent)\.com\/(?:[^\/]+\/)?([a-f0-9]{10,})/i);
+            if (urlMatch) return urlMatch[1];
+            return trimmed.replace(/^#/, '').split(/[/?#]/)[0].trim();
+        }
+
+        function formatSyncBytes(bytes) {
+            const b = Number(bytes) || 0;
+            if (b < 1024) return `${b} B`;
+            if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+            return `${(b / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+        }
+
+        function createSyncError(message, code = '') {
+            const err = new Error(message);
+            err.syncCode = code;
+            return err;
+        }
+
+        async function parseGitHubErrorResponse(resp) {
+            let apiMsg = '';
+            try {
+                const json = await resp.json();
+                if (json && json.message) apiMsg = String(json.message);
+            } catch (_) {}
+
+            if (resp.status === 401) {
+                return createSyncError(
+                    'Token ungültig, abgelaufen oder widerrufen (HTTP 401). Bitte auf GitHub ein neues Token mit Haken „gist“ erstellen und hier einfügen.',
+                    '401'
+                );
+            }
+            if (resp.status === 403) {
+                const remaining = resp.headers?.get?.('x-ratelimit-remaining');
+                if (remaining === '0' || /rate limit/i.test(apiMsg)) {
+                    return createSyncError(
+                        'GitHub-API-Limit kurzzeitig erreicht (HTTP 403). Bitte in wenigen Minuten erneut versuchen.',
+                        '403-rate'
+                    );
+                }
+                return createSyncError(
+                    `Zugriff verweigert (HTTP 403). Prüfe, ob das Token die Berechtigung „gist“ besitzt.${apiMsg ? ' (' + apiMsg + ')' : ''}`,
+                    '403'
+                );
+            }
+            if (resp.status === 404) {
+                return createSyncError(
+                    'Gist-ID nicht gefunden oder Token hat keinen Zugriff darauf (HTTP 404). Bitte Gist-ID und Token prüfen.',
+                    '404'
+                );
+            }
+            if (resp.status === 422) {
+                return createSyncError(
+                    `GitHub lehnte die Daten ab (HTTP 422)${apiMsg ? ': ' + apiMsg : ' — ggf. ist die Datei durch viele Fotos zu groß.'}`,
+                    '422'
+                );
+            }
+            return createSyncError(
+                `GitHub-Fehler (HTTP ${resp.status})${apiMsg ? ': ' + apiMsg : ''}`,
+                String(resp.status)
+            );
+        }
+
+        function formatCloudSyncError(err) {
+            if (err && err.syncCode) return err.message;
+            if (err instanceof SyntaxError) {
+                return 'Die JSON-Datei im Gist konnte nicht gelesen werden (ggf. unvollständig oder > 1 MB abgeschnitten).';
+            }
+            if (err && err.name === 'AbortError') {
+                return 'Zeitüberschreitung bei der Verbindung zu GitHub. Bitte erneut versuchen.';
+            }
+            return `Netzwerk- oder Verbindungsfehler (${err?.message || 'unbekannt'}).`;
+        }
+
+        async function fetchWithSyncTimeout(url, options = {}, timeoutMs = 20000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                return await fetch(url, { ...options, signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        // Vollständige Gist-Datei > 1 MB über raw_url OHNE Authorization-Header laden
+        // (gist.githubusercontent.com blockiert CORS-Preflights mit Authorization-/Custom-Headern)
+        async function fetchRawGistContent(rawUrl) {
+            try {
+                const resp = await fetchWithSyncTimeout(rawUrl, { method: 'GET' }, 25000);
+                if (resp.ok) {
+                    const txt = await resp.text();
+                    if (txt && txt.trim()) return txt;
+                }
+            } catch (_) {}
+
+            try {
+                const sep = rawUrl.includes('?') ? '&' : '?';
+                const resp = await fetchWithSyncTimeout(`${rawUrl}${sep}_cb=${Date.now()}`, { method: 'GET' }, 25000);
+                if (resp.ok) {
+                    const txt = await resp.text();
+                    if (txt && txt.trim()) return txt;
+                }
+            } catch (_) {}
+
+            return null;
+        }
+
         async function saveCloudSyncConfig() {
             safeLocalStorageSet(CLOUD_SYNC_LS_KEY, JSON.stringify(cloudSyncConfig));
             await dbSetMeta('cloudSyncConfig', cloudSyncConfig);
@@ -2655,8 +2916,8 @@
             if (loaded && typeof loaded === 'object' && loaded.token) {
                 cloudSyncConfig = {
                     enabled: Boolean(loaded.enabled),
-                    token: String(loaded.token || ''),
-                    gistId: String(loaded.gistId || ''),
+                    token: normalizeCloudToken(loaded.token),
+                    gistId: normalizeGistId(loaded.gistId),
                     fileName: String(loaded.fileName || 'livandis-weinkeller.json'),
                     lastSyncAt: loaded.lastSyncAt || null,
                     lastRemoteRevision: Number(loaded.lastRemoteRevision) || 0
@@ -2745,8 +3006,10 @@
         }
 
         function updateCloudSyncUI() {
+            const btnCloud = document.getElementById('btnOpenCloudSync');
             const dot = document.getElementById('headerCloudStatusDot');
             const sub = document.getElementById('menuCloudSyncSubtitle');
+            const statusBox = document.getElementById('cloudSyncStatusBox');
             const statusTitle = document.getElementById('cloudSyncStatusTitle');
             const statusSub = document.getElementById('cloudSyncStatusSub');
             const statusPill = document.getElementById('cloudSyncStatusPill');
@@ -2758,38 +3021,65 @@
                 const tStr = cloudSyncConfig.lastSyncAt
                     ? new Date(cloudSyncConfig.lastSyncAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
                     : 'noch offen';
+                const sizeHint = cloudSyncLastPayloadBytes > 0 ? ` • ${formatSyncBytes(cloudSyncLastPayloadBytes)}` : '';
 
                 if (cloudSyncState === 'syncing') {
                     if (dot) dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-cellar-950 animate-pulse';
+                    if (btnCloud) btnCloud.title = 'Cloud-Sync: Synchronisiere gerade…';
                     if (sub) sub.textContent = 'Synchronisiere gerade…';
+                    if (statusBox) statusBox.className = 'p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3';
                     if (statusTitle) statusTitle.textContent = 'Synchronisiere…';
-                    if (statusSub) statusSub.textContent = 'Änderungen werden mit GitHub Gist abgeglichen.';
+                    if (statusSub) {
+                        statusSub.textContent = 'Daten werden mit GitHub Gist abgeglichen.';
+                        statusSub.className = 'text-[11px] text-amber-900/80 mt-0.5 break-words';
+                    }
                     if (statusPill) { statusPill.textContent = 'Sync'; statusPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 shrink-0'; }
                 } else if (cloudSyncState === 'offline') {
                     if (dot) dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-cellar-950';
+                    if (btnCloud) btnCloud.title = 'Cloud-Sync: Offline (wartet auf Verbindung)';
                     if (sub) sub.textContent = 'Offline — wird automatisch nachgeholt';
+                    if (statusBox) statusBox.className = 'p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3';
                     if (statusTitle) statusTitle.textContent = 'Offline (wartet auf Verbindung)';
-                    if (statusSub) statusSub.textContent = `Letzter Abgleich: ${tStr}`;
+                    if (statusSub) {
+                        statusSub.textContent = `Letzter Abgleich: ${tStr}${sizeHint}`;
+                        statusSub.className = 'text-[11px] text-amber-900/80 mt-0.5 break-words';
+                    }
                     if (statusPill) { statusPill.textContent = 'Offline'; statusPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 shrink-0'; }
                 } else if (cloudSyncState === 'error') {
+                    const errDetail = cloudSyncLastError || 'Bitte Token und Gist-ID kurz überprüfen.';
                     if (dot) dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-cellar-950';
-                    if (sub) sub.textContent = 'Fehler beim Cloud-Sync prüfen';
+                    if (btnCloud) btnCloud.title = `Cloud-Sync Fehler: ${errDetail}`;
+                    if (sub) sub.textContent = 'Sync-Fehler — zum Prüfen antippen';
+                    if (statusBox) statusBox.className = 'p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3';
                     if (statusTitle) statusTitle.textContent = 'Sync-Fehler';
-                    if (statusSub) statusSub.textContent = 'Bitte Token und Gist-ID kurz überprüfen.';
+                    if (statusSub) {
+                        statusSub.textContent = errDetail;
+                        statusSub.className = 'text-[11px] font-medium text-rose-800 mt-0.5 leading-snug break-words';
+                    }
                     if (statusPill) { statusPill.textContent = 'Fehler'; statusPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 shrink-0'; }
                 } else {
                     if (dot) dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-cellar-950';
+                    if (btnCloud) btnCloud.title = `Cloud-Sync aktiv (${tStr}${sizeHint})`;
                     if (sub) sub.textContent = `Verbunden • ${tStr}`;
+                    if (statusBox) statusBox.className = 'p-3.5 rounded-2xl bg-parchment-100 border border-parchment-300/80 flex items-center justify-between gap-3';
                     if (statusTitle) statusTitle.textContent = 'Verbunden & synchron';
-                    if (statusSub) statusSub.textContent = `Gist-ID: ${cloudSyncConfig.gistId.slice(0, 10)}… • Stand: ${tStr}`;
+                    if (statusSub) {
+                        statusSub.textContent = `Gist-ID: ${cloudSyncConfig.gistId.slice(0, 10)}… • Stand: ${tStr}${sizeHint}`;
+                        statusSub.className = 'text-[11px] text-cellar-800/70 mt-0.5 break-words';
+                    }
                     if (statusPill) { statusPill.textContent = 'Aktiv'; statusPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 shrink-0'; }
                 }
                 actionsBox?.classList.remove('hidden');
             } else {
                 if (dot) dot.className = 'absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-cellar-800 ring-2 ring-cellar-950';
+                if (btnCloud) btnCloud.title = 'Cloud-Sync (Mac & iPhone)';
                 if (sub) sub.textContent = 'Privates GitHub Gist einrichten';
+                if (statusBox) statusBox.className = 'p-3.5 rounded-2xl bg-parchment-100 border border-parchment-300/80 flex items-center justify-between gap-3';
                 if (statusTitle) statusTitle.textContent = 'Noch nicht verbunden';
-                if (statusSub) statusSub.textContent = 'Einmalig Token einfügen — danach läuft alles automatisch.';
+                if (statusSub) {
+                    statusSub.textContent = 'Einmalig Token einfügen — danach läuft alles automatisch.';
+                    statusSub.className = 'text-[11px] text-cellar-800/70 mt-0.5 break-words';
+                }
                 if (statusPill) { statusPill.textContent = 'Lokal'; statusPill.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-parchment-200 text-cellar-800 shrink-0'; }
                 actionsBox?.classList.add('hidden');
             }
@@ -2800,29 +3090,61 @@
         }
 
         async function fetchRemoteGistObject() {
-            const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(cloudSyncConfig.gistId)}`, {
-                method: 'GET',
-                cache: 'no-store',
-                headers: {
-                    Authorization: `Bearer ${cloudSyncConfig.token}`,
-                    Accept: 'application/vnd.github+json'
-                }
-            });
-            if (!resp.ok) throw new Error(`GitHub HTTP ${resp.status}`);
+            const cleanToken = normalizeCloudToken(cloudSyncConfig.token);
+            const cleanGistId = normalizeGistId(cloudSyncConfig.gistId);
+            if (!cleanToken || !cleanGistId) {
+                throw createSyncError('Token oder Gist-ID fehlt.', 'missing-creds');
+            }
+            cloudSyncConfig.token = cleanToken;
+            cloudSyncConfig.gistId = cleanGistId;
+
+            const resp = await fetchWithSyncTimeout(
+                `https://api.github.com/gists/${encodeURIComponent(cleanGistId)}`,
+                {
+                    method: 'GET',
+                    cache: 'no-store',
+                    headers: {
+                        Authorization: `Bearer ${cleanToken}`,
+                        Accept: 'application/vnd.github+json'
+                    }
+                },
+                20000
+            );
+            if (!resp.ok) throw await parseGitHubErrorResponse(resp);
+
             const gist = await resp.json();
-            const fileName = cloudSyncConfig.fileName || 'livandis-weinkeller.json';
-            const fileObj = gist?.files?.[fileName] || Object.values(gist?.files || {})[0];
+            const preferredName = cloudSyncConfig.fileName || 'livandis-weinkeller.json';
+            const fileObj = gist?.files?.[preferredName] || Object.values(gist?.files || {})[0];
             if (!fileObj) return null;
 
-            let rawText = fileObj.content || '';
-            if (fileObj.truncated && fileObj.raw_url) {
-                const rawResp = await fetch(fileObj.raw_url, {
-                    cache: 'no-store',
-                    headers: { Authorization: `Bearer ${cloudSyncConfig.token}` }
-                });
-                if (rawResp.ok) rawText = await rawResp.text();
+            // Tatsächlichen Dateinamen merken, damit PATCH immer genau diese Datei aktualisiert
+            if (fileObj.filename && fileObj.filename !== cloudSyncConfig.fileName) {
+                cloudSyncConfig.fileName = fileObj.filename;
             }
+            if (fileObj.size) {
+                cloudSyncLastPayloadBytes = Number(fileObj.size) || cloudSyncLastPayloadBytes;
+            }
+
+            let rawText = fileObj.content || '';
+            if (fileObj.truncated) {
+                if (!fileObj.raw_url) {
+                    throw createSyncError(
+                        `Die Cloud-Datei (${formatSyncBytes(fileObj.size)}) ist größer als 1 MB und bietet keinen Download-Link.`,
+                        'truncated'
+                    );
+                }
+                const fullText = await fetchRawGistContent(fileObj.raw_url);
+                if (!fullText) {
+                    throw createSyncError(
+                        `Die Cloud-Datei (${formatSyncBytes(fileObj.size)}) ist größer als 1 MB und konnte nicht vollständig von GitHub geladen werden.`,
+                        'truncated-fetch'
+                    );
+                }
+                rawText = fullText;
+            }
+
             if (!rawText.trim()) return null;
+            cloudSyncLastPayloadBytes = new Blob([rawText]).size;
             return JSON.parse(rawText);
         }
 
@@ -2838,30 +3160,53 @@
             isCloudSyncRunning = true;
             cloudSyncState = 'syncing';
             updateCloudSyncUI();
+            let shouldFollowUpPush = false;
 
             try {
                 const remotePayload = await fetchRemoteGistObject();
+                const hasLocalData = allWines.length > 0 || wishlistItems.length > 0;
+                const localRev = Number(localDataUpdatedAt) || 0;
+                const lastSyncedRev = Number(cloudSyncConfig.lastRemoteRevision) || 0;
+
                 if (!remotePayload) {
-                    cloudSyncState = 'synced';
-                    cloudSyncConfig.lastSyncAt = Date.now();
-                    await saveCloudSyncConfig();
+                    cloudSyncLastError = '';
+                    if (hasLocalData) {
+                        shouldFollowUpPush = true;
+                        pendingCloudPushSilent = silent;
+                    } else {
+                        cloudSyncState = 'synced';
+                        cloudSyncConfig.lastSyncAt = Date.now();
+                        await saveCloudSyncConfig();
+                    }
                     updateCloudSyncUI();
                     return true;
                 }
 
                 const remoteRev = Number(remotePayload.revision) ||
                     (remotePayload.exportedAt ? new Date(remotePayload.exportedAt).getTime() : 0);
+                const remoteHasData = Boolean(
+                    (Array.isArray(remotePayload.wines) && remotePayload.wines.length > 0) ||
+                    (Array.isArray(remotePayload.wishlist) && remotePayload.wishlist.length > 0)
+                );
 
-                if (remoteRev > (localDataUpdatedAt || 0) || (allWines.length === 0 && wishlistItems.length === 0)) {
+                if (remoteRev > localRev || (!hasLocalData && lastSyncedRev === 0 && remoteHasData)) {
                     await applyImportedPayload(remotePayload);
                     cloudSyncConfig.lastRemoteRevision = remoteRev;
                     cloudSyncConfig.lastSyncAt = Date.now();
+                    cloudSyncLastError = '';
                     cloudSyncState = 'synced';
                     await saveCloudSyncConfig();
                     refreshAllUI();
                     if (!silent) showToast('Daten erfolgreich aus der Cloud aktualisiert!', 'success');
+                } else if (localRev > remoteRev && (hasLocalData || lastSyncedRev > 0)) {
+                    // Lokale Änderungen sind neuer als der Cloud-Stand (z. B. nach Offline-Nutzung) -> nachziehen
+                    cloudSyncLastError = '';
+                    shouldFollowUpPush = true;
+                    pendingCloudPushSilent = silent;
                 } else {
+                    cloudSyncConfig.lastRemoteRevision = Math.max(lastSyncedRev, remoteRev);
                     cloudSyncConfig.lastSyncAt = Date.now();
+                    cloudSyncLastError = '';
                     cloudSyncState = 'synced';
                     await saveCloudSyncConfig();
                     if (!silent) showToast('Dein Gerät ist bereits auf dem neuesten Stand.', 'info');
@@ -2870,18 +3215,35 @@
                 return true;
             } catch (err) {
                 console.warn('Cloud-Pull Fehler:', err);
+                const msg = formatCloudSyncError(err);
+                cloudSyncLastError = msg;
                 cloudSyncState = navigator.onLine === false ? 'offline' : 'error';
                 updateCloudSyncUI();
-                if (!silent) showToast('Cloud-Abruf fehlgeschlagen. Bitte Token/Gist-ID prüfen.', 'error');
+                if (!silent) showToast(msg, 'error', 5500);
                 return false;
             } finally {
                 isCloudSyncRunning = false;
+                if ((shouldFollowUpPush || pendingCloudPush) && cloudSyncConfig.enabled && navigator.onLine !== false) {
+                    const nextSilent = pendingCloudPushSilent;
+                    pendingCloudPush = false;
+                    pendingCloudPushSilent = true;
+                    setTimeout(() => pushToCloudGist(nextSilent), 150);
+                }
             }
         }
 
         async function pushToCloudGist(silent = true) {
             if (!cloudSyncConfig.enabled || !cloudSyncConfig.token || !cloudSyncConfig.gistId) return false;
-            if (isCloudSyncRunning) return false;
+            if (cloudPushTimer) {
+                clearTimeout(cloudPushTimer);
+                cloudPushTimer = null;
+            }
+            if (isCloudSyncRunning) {
+                // Laufenden Sync nicht abbrechen — Push danach garantiert ausführen
+                pendingCloudPush = true;
+                pendingCloudPushSilent = pendingCloudPushSilent && silent;
+                return false;
+            }
             if (navigator.onLine === false) {
                 cloudSyncState = 'offline';
                 updateCloudSyncUI();
@@ -2893,88 +3255,124 @@
             updateCloudSyncUI();
 
             try {
+                const cleanToken = normalizeCloudToken(cloudSyncConfig.token);
+                const cleanGistId = normalizeGistId(cloudSyncConfig.gistId);
+                if (!cleanToken || !cleanGistId) {
+                    throw createSyncError('Token oder Gist-ID fehlt.', 'missing-creds');
+                }
+                cloudSyncConfig.token = cleanToken;
+                cloudSyncConfig.gistId = cleanGistId;
+
                 const payload = buildExportPayload();
+                const compactJson = JSON.stringify(payload);
+                cloudSyncLastPayloadBytes = new Blob([compactJson]).size;
+
+                if (cloudSyncLastPayloadBytes > 9.5 * 1024 * 1024) {
+                    throw createSyncError(
+                        `Die Datenmenge (${formatSyncBytes(cloudSyncLastPayloadBytes)}) nähert sich dem 10-MB-Limit von GitHub Gist. Bitte große Fotos reduzieren oder ein JSON-Backup exportieren.`,
+                        'too-large'
+                    );
+                }
+
                 const fileName = cloudSyncConfig.fileName || 'livandis-weinkeller.json';
-                const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(cloudSyncConfig.gistId)}`, {
-                    method: 'PATCH',
-                    headers: {
-                        Authorization: `Bearer ${cloudSyncConfig.token}`,
-                        Accept: 'application/vnd.github+json',
-                        'Content-Type': 'application/json'
+                const resp = await fetchWithSyncTimeout(
+                    `https://api.github.com/gists/${encodeURIComponent(cleanGistId)}`,
+                    {
+                        method: 'PATCH',
+                        headers: {
+                            Authorization: `Bearer ${cleanToken}`,
+                            Accept: 'application/vnd.github+json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
+                            files: {
+                                [fileName]: { content: compactJson }
+                            }
+                        })
                     },
-                    body: JSON.stringify({
-                        description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
-                        files: {
-                            [fileName]: { content: JSON.stringify(payload, null, 2) }
-                        }
-                    })
-                });
-                if (!resp.ok) throw new Error(`GitHub HTTP ${resp.status}`);
+                    25000
+                );
+                if (!resp.ok) throw await parseGitHubErrorResponse(resp);
 
                 cloudSyncConfig.lastRemoteRevision = payload.revision;
                 cloudSyncConfig.lastSyncAt = Date.now();
+                cloudSyncLastError = '';
                 cloudSyncState = 'synced';
                 await saveCloudSyncConfig();
                 updateCloudSyncUI();
-                if (!silent) showToast('Erfolgreich in der Cloud gespeichert!', 'success');
+                if (!silent) showToast(`Erfolgreich in der Cloud gespeichert (${formatSyncBytes(cloudSyncLastPayloadBytes)})!`, 'success');
                 return true;
             } catch (err) {
                 console.warn('Cloud-Push Fehler:', err);
+                const msg = formatCloudSyncError(err);
+                cloudSyncLastError = msg;
                 cloudSyncState = navigator.onLine === false ? 'offline' : 'error';
                 updateCloudSyncUI();
-                if (!silent) showToast('Cloud-Speichern fehlgeschlagen.', 'error');
+                if (!silent) showToast(msg, 'error', 5500);
                 return false;
             } finally {
                 isCloudSyncRunning = false;
+                if (pendingCloudPush && cloudSyncConfig.enabled && navigator.onLine !== false) {
+                    const nextSilent = pendingCloudPushSilent;
+                    pendingCloudPush = false;
+                    pendingCloudPushSilent = true;
+                    setTimeout(() => pushToCloudGist(nextSilent), 150);
+                }
             }
         }
 
         async function connectCloudGist() {
-            const token = (document.getElementById('inputCloudToken')?.value || '').trim();
-            const gistId = (document.getElementById('inputCloudGistId')?.value || '').trim();
+            const token = normalizeCloudToken(document.getElementById('inputCloudToken')?.value || '');
+            const gistId = normalizeGistId(document.getElementById('inputCloudGistId')?.value || '');
 
             if (!token) {
                 showToast('Bitte ein GitHub Personal Access Token einfügen.', 'warning');
                 return;
             }
 
+            cloudSyncLastError = '';
             cloudSyncState = 'syncing';
             updateCloudSyncUI();
 
             try {
                 if (gistId) {
+                    const isSameGist = Boolean(cloudSyncConfig.gistId && cloudSyncConfig.gistId === gistId);
                     cloudSyncConfig = {
                         enabled: true,
                         token,
                         gistId,
-                        fileName: 'livandis-weinkeller.json',
-                        lastSyncAt: null,
-                        lastRemoteRevision: 0
+                        fileName: isSameGist ? (cloudSyncConfig.fileName || 'livandis-weinkeller.json') : 'livandis-weinkeller.json',
+                        lastSyncAt: isSameGist ? cloudSyncConfig.lastSyncAt : null,
+                        lastRemoteRevision: isSameGist ? (cloudSyncConfig.lastRemoteRevision || 0) : 0
                     };
                     await saveCloudSyncConfig();
-                    const ok = await pullFromCloudGist(false);
-                    if (!ok) {
-                        cloudSyncState = 'error';
-                        updateCloudSyncUI();
-                    }
+                    await pullFromCloudGist(false);
                 } else {
                     const payload = buildExportPayload();
-                    const resp = await fetch('https://api.github.com/gists', {
-                        method: 'POST',
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                            Accept: 'application/vnd.github+json',
-                            'Content-Type': 'application/json'
+                    const compactJson = JSON.stringify(payload);
+                    cloudSyncLastPayloadBytes = new Blob([compactJson]).size;
+
+                    const resp = await fetchWithSyncTimeout(
+                        'https://api.github.com/gists',
+                        {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${token}`,
+                                Accept: 'application/vnd.github+json',
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
+                                public: false,
+                                files: {
+                                    'livandis-weinkeller.json': { content: compactJson }
+                                }
+                            })
                         },
-                        body: JSON.stringify({
-                            description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
-                            public: false,
-                            files: {
-                                'livandis-weinkeller.json': { content: JSON.stringify(payload, null, 2) }
-                            }
-                        })
-                    });
-                    if (!resp.ok) throw new Error(`GitHub HTTP ${resp.status}`);
+                        25000
+                    );
+                    if (!resp.ok) throw await parseGitHubErrorResponse(resp);
                     const created = await resp.json();
                     cloudSyncConfig = {
                         enabled: true,
@@ -2984,6 +3382,7 @@
                         lastSyncAt: Date.now(),
                         lastRemoteRevision: payload.revision
                     };
+                    cloudSyncLastError = '';
                     cloudSyncState = 'synced';
                     await saveCloudSyncConfig();
                     updateCloudSyncUI();
@@ -2991,9 +3390,11 @@
                 }
             } catch (err) {
                 console.warn('Cloud-Connect Fehler:', err);
+                const msg = formatCloudSyncError(err);
+                cloudSyncLastError = msg;
                 cloudSyncState = 'error';
                 updateCloudSyncUI();
-                showToast('Verbindung fehlgeschlagen. Prüfe das Token (Scope: gist).', 'error');
+                showToast(msg, 'error', 5500);
             }
         }
 
@@ -3004,10 +3405,11 @@
                 showToast('Setup-Link nicht erkannt. Bitte den vollständigen Link einfügen.', 'warning');
                 return;
             }
+            cloudSyncLastError = '';
             cloudSyncConfig = {
                 enabled: true,
-                token: creds.token,
-                gistId: creds.gistId,
+                token: normalizeCloudToken(creds.token),
+                gistId: normalizeGistId(creds.gistId),
                 fileName: creds.fileName || 'livandis-weinkeller.json',
                 lastSyncAt: null,
                 lastRemoteRevision: 0
@@ -3055,6 +3457,9 @@
                 clearTimeout(cloudPushTimer);
                 cloudPushTimer = null;
             }
+            pendingCloudPush = false;
+            cloudSyncLastError = '';
+            cloudSyncLastPayloadBytes = 0;
             cloudSyncConfig = { enabled: false, token: '', gistId: '', fileName: 'livandis-weinkeller.json', lastSyncAt: null, lastRemoteRevision: 0 };
             cloudSyncState = 'idle';
             safeLocalStorageRemove(CLOUD_SYNC_LS_KEY);
