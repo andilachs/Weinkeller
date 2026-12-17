@@ -122,7 +122,7 @@
                 --modal-pad-bottom: max(18px, calc(var(--safe-bottom) + 12px));
             }
             /* Verhindert ungewolltes iOS-Safari-Auto-Zoomen bei Fokus in Formularfeldern */
-            input[type="text"],
+            input[type="text"]:not(#cellarTitleInput),
             input[type="url"],
             input[type="number"],
             input[type="password"],
@@ -194,12 +194,11 @@
 <body class="text-cellar-900 min-h-screen flex flex-col antialiased selection:bg-bordeaux-800 selection:text-parchment-50">
 
     <!-- ====================================================================== -->
-    <!-- KOPFZEILE (1 Zeile auf Desktop/Mac, 2 saubere Zeilen auf iPhone)       -->
+    <!-- KOPFZEILE                                                              -->
     <!-- ====================================================================== -->
     <header class="sticky top-0 z-30 bg-cellar-950/95 backdrop-blur-md text-parchment-50 border-b border-white/10 shadow-lg safe-header">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:h-[72px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3">
-
-            <!-- Links: Markenlogo & Titel -->
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:h-[72px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+            <!-- Links: Markenlogo & editierbarer Titel -->
             <div class="order-1 flex items-center gap-2 sm:gap-3 min-w-0 flex-1 sm:flex-initial">
                 <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-bordeaux-700 to-bordeaux-950 ring-1 ring-inset ring-gold-400/40 flex items-center justify-center shadow-md shrink-0">
                     <svg class="w-5 h-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -210,10 +209,23 @@
                     </svg>
                 </div>
 
-                <div class="min-w-0">
-                    <h1 class="font-serif text-xl sm:text-3xl font-bold tracking-tight text-parchment-50 leading-none truncate">
-                        Livandis Weinkeller
-                    </h1>
+                <div class="min-w-0 flex-1 sm:flex-initial">
+                    <button type="button" id="btnEditCellarTitle" title="Klicken, um den Namen zu ändern" aria-label="Namen des Weinkellers bearbeiten" class="group max-w-full inline-flex items-center gap-1.5 text-left rounded-lg px-1 -mx-1 py-0.5 hover:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-gold-400/40 transition-colors cursor-pointer">
+                        <h1 id="cellarTitleDisplay" class="font-serif text-xl sm:text-3xl font-bold tracking-tight text-parchment-50 group-hover:text-gold-300 leading-none truncate transition-colors">
+                            Livandis Weinkeller
+                        </h1>
+                        <svg class="w-3.5 h-3.5 text-gold-300/80 opacity-45 sm:opacity-0 group-hover:opacity-90 shrink-0 transition-opacity pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 20h9"></path>
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                        </svg>
+                    </button>
+
+                    <form id="cellarTitleForm" class="hidden flex items-center gap-1.5 min-w-0">
+                        <input type="text" id="cellarTitleInput" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label="Name des Weinkellers" class="w-full max-w-[230px] sm:max-w-[340px] min-w-0 h-8 sm:h-9 px-2 rounded-lg bg-white/10 text-parchment-50 font-serif text-xl sm:text-2xl font-bold tracking-tight leading-none ring-1 ring-inset ring-gold-400/60 focus:outline-none focus:ring-2 focus:ring-gold-300">
+                        <button type="submit" id="btnSaveCellarTitle" title="Namen speichern" aria-label="Namen speichern" class="w-8 h-8 rounded-lg bg-gold-400 hover:bg-gold-300 text-cellar-950 font-bold text-xs flex items-center justify-center shrink-0 transition-colors cursor-pointer">
+                            ✓
+                        </button>
+                    </form>
                 </div>
             </div>
 
@@ -333,7 +345,7 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center justify-between gap-2">
                                         <p class="font-semibold text-cellar-950 leading-tight">App aktualisieren</p>
-                                        <span id="menuAppVersionBadge" class="px-1.5 py-0.5 rounded-md bg-parchment-100 text-[10px] font-bold text-cellar-800/75 tabular-nums shrink-0">v4.9</span>
+                                        <span id="menuAppVersionBadge" class="px-1.5 py-0.5 rounded-md bg-parchment-100 text-[10px] font-bold text-cellar-800/75 tabular-nums shrink-0">v5.0</span>
                                     </div>
                                     <p class="text-[11px] text-cellar-800/65 leading-tight mt-0.5">Update prüfen &amp; neu laden</p>
                                 </div>
@@ -417,7 +429,7 @@
     <div id="appUpdateBanner" class="hidden bg-emerald-50 border-b border-emerald-200 text-emerald-950">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
             <p class="text-xs sm:text-sm font-medium leading-snug">
-                ✨ Eine neue Version von Livandis Weinkeller (<strong id="appUpdateBannerVersion">v—</strong>) ist verfügbar.
+                ✨ Eine neue Version von <span id="appUpdateBannerName">Livandis Weinkeller</span> (<strong id="appUpdateBannerVersion">v—</strong>) ist verfügbar.
             </p>
             <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
                 <button type="button" id="btnAppUpdateBannerReload" class="flex-1 sm:flex-none h-9 px-3.5 rounded-xl text-xs font-bold bg-emerald-800 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap cursor-pointer">
@@ -735,7 +747,7 @@
     <footer class="border-t border-parchment-300/70 bg-white/60 py-4 mt-8 safe-footer">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 text-xs text-cellar-800/65 text-center sm:text-left">
             <span id="footerSyncInfo">Livandis Weinkeller • Lokale Offline-Datenbank (IndexedDB)</span>
-            <span id="footerVersionLabel">Privates Weinarchiv &amp; Sommelier • v4.9</span>
+            <span id="footerVersionLabel">Privates Weinarchiv &amp; Sommelier • v5.0</span>
         </div>
     </footer>
 
@@ -1701,7 +1713,7 @@
         <div class="safe-modal-panel flex flex-col bg-white w-full max-w-md rounded-2xl sm:rounded-3xl shadow-2xl ring-1 ring-cellar-900/10 overflow-hidden animate-modal">
             <div class="shrink-0 px-4 sm:px-6 py-4 bg-gradient-to-r from-cellar-950 via-bordeaux-950 to-cellar-900 text-parchment-50 flex items-center justify-between gap-2 border-b border-white/10">
                 <div class="min-w-0">
-                    <span id="appUpdateVersionBadge" class="text-[10px] font-bold uppercase tracking-widest text-gold-300 block">Installiert: v4.9</span>
+                    <span id="appUpdateVersionBadge" class="text-[10px] font-bold uppercase tracking-widest text-gold-300 block">Installiert: v5.0</span>
                     <h3 id="appUpdateModalTitle" class="font-serif text-xl font-bold leading-tight truncate">App aktualisieren</h3>
                 </div>
                 <button type="button" id="btnCloseAppUpdateModal" aria-label="Schließen" class="w-10 h-10 sm:w-8 sm:h-8 rounded-xl bg-white/10 hover:bg-white/20 text-parchment-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer">✕</button>
@@ -1774,15 +1786,19 @@
         // --------------------------------------------------------------------
         // 1. KONFIGURATION & GLOBALER ZUSTAND
         // --------------------------------------------------------------------
-        const APP_VERSION = '4.9';
+        const APP_VERSION = '5.0';
+        const DEFAULT_CELLAR_NAME = 'Livandis Weinkeller';
         const DB_NAME = 'LivandisWeinkellerDB';
         const DB_VERSION = 1;
         const STORE_WINES = 'wines';
         const STORE_META = 'meta';
         const CLOUD_SYNC_LS_KEY = 'livandis_cloud_sync_v1';
         const MOBILE_DASH_LS_KEY = 'livandis_mobile_dash_open';
+        const CELLAR_NAME_LS_KEY = 'livandis_cellar_name_v1';
 
         let db = null;
+        let cellarName = DEFAULT_CELLAR_NAME;
+        let isEditingCellarTitle = false;
         let allWines = [];
         let wishlistItems = [];
         let activityLog = [];
@@ -1897,6 +1913,88 @@
             } catch (_) {
                 return false;
             }
+        }
+
+        function sanitizeCellarName(raw) {
+            const cleaned = String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+            return cleaned || DEFAULT_CELLAR_NAME;
+        }
+
+        function slugifyCellarName(name) {
+            return sanitizeCellarName(name)
+                .toLowerCase()
+                .replace(/ä/g, 'ae')
+                .replace(/ö/g, 'oe')
+                .replace(/ü/g, 'ue')
+                .replace(/ß/g, 'ss')
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'weinkeller';
+        }
+
+        function applyCellarNameToUI() {
+            const safeName = sanitizeCellarName(cellarName);
+            cellarName = safeName;
+
+            const titleDisplay = document.getElementById('cellarTitleDisplay');
+            if (titleDisplay) titleDisplay.textContent = safeName;
+
+            const bannerName = document.getElementById('appUpdateBannerName');
+            if (bannerName) bannerName.textContent = safeName;
+
+            document.title = `${safeName} — Privates Weinarchiv & Sommelier`;
+
+            const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleMeta) appleMeta.setAttribute('content', safeName);
+
+            updateSyncUI();
+        }
+
+        function startEditingCellarTitle() {
+            const btnEdit = document.getElementById('btnEditCellarTitle');
+            const form = document.getElementById('cellarTitleForm');
+            const input = document.getElementById('cellarTitleInput');
+            if (!btnEdit || !form || !input) return;
+
+            isEditingCellarTitle = true;
+            input.value = cellarName;
+            btnEdit.classList.add('hidden');
+            form.classList.remove('hidden');
+            input.focus();
+            try {
+                input.setSelectionRange(0, input.value.length);
+            } catch (_) {
+                input.select();
+            }
+        }
+
+        async function finishEditingCellarTitle(save = true) {
+            if (!isEditingCellarTitle) return;
+            const btnEdit = document.getElementById('btnEditCellarTitle');
+            const form = document.getElementById('cellarTitleForm');
+            const input = document.getElementById('cellarTitleInput');
+
+            isEditingCellarTitle = false;
+            form?.classList.add('hidden');
+            btnEdit?.classList.remove('hidden');
+
+            if (!save || !input) return;
+
+            const rawVal = input.value.replace(/\s+/g, ' ').trim();
+            if (!rawVal) {
+                input.value = cellarName;
+                return;
+            }
+
+            const nextName = sanitizeCellarName(rawVal);
+            if (nextName === cellarName) return;
+
+            cellarName = nextName;
+            safeLocalStorageSet(CELLAR_NAME_LS_KEY, cellarName);
+            await dbSetMeta('cellarName', cellarName);
+            applyCellarNameToUI();
+            onLocalDataMutated();
+            await writeAllWinesToLinkedFile(true);
+            showToast(`Name geändert zu „${cellarName}“`, 'success');
         }
 
         function normalizeCountryName(raw) {
@@ -2560,7 +2658,8 @@
             localDataUpdatedAt = rev;
             return {
                 app: 'Livandis Weinkeller',
-                version: 4,
+                cellarName: sanitizeCellarName(cellarName),
+                version: 5,
                 revision: rev,
                 exportedAt: new Date().toISOString(),
                 wines: allWines.map(normalizeWineRecord),
@@ -2579,6 +2678,12 @@
 
             allWines = importedWines.map(normalizeWineRecord);
             await dbClearAndReplaceWines(allWines);
+
+            if (parsed && typeof parsed.cellarName === 'string' && parsed.cellarName.trim()) {
+                cellarName = sanitizeCellarName(parsed.cellarName);
+                safeLocalStorageSet(CELLAR_NAME_LS_KEY, cellarName);
+                await dbSetMeta('cellarName', cellarName);
+            }
 
             if (parsed && Array.isArray(parsed.wishlist)) {
                 wishlistItems = parsed.wishlist.map(normalizeWishlistRecord);
@@ -2619,6 +2724,7 @@
             const btnForce = document.getElementById('btnForceSyncNow');
             const btnDisconnect = document.getElementById('btnDisconnectFile');
             const footerInfo = document.getElementById('footerSyncInfo');
+            const displayName = sanitizeCellarName(cellarName);
 
             if (linkedFileHandle && syncStatus === 'synced') {
                 const timeStr = lastSyncTimestamp
@@ -2629,8 +2735,8 @@
                 btnDisconnect?.classList.remove('hidden');
                 if (footerInfo) {
                     footerInfo.textContent = cloudSyncConfig.enabled
-                        ? `Livandis Weinkeller • Cloud-Sync & ${linkedFileHandle.name}`
-                        : `Livandis Weinkeller • Verbunden mit ${linkedFileHandle.name}`;
+                        ? `${displayName} • Cloud-Sync & ${linkedFileHandle.name}`
+                        : `${displayName} • Verbunden mit ${linkedFileHandle.name}`;
                 }
             } else if (linkedFileHandle && syncStatus === 'needs_permission') {
                 if (menuTime) menuTime.textContent = `Datei bereit: ${linkedFileHandle.name}`;
@@ -2638,8 +2744,8 @@
                 btnDisconnect?.classList.remove('hidden');
                 if (footerInfo) {
                     footerInfo.textContent = cloudSyncConfig.enabled
-                        ? 'Livandis Weinkeller • Cloud-Sync (GitHub Gist) aktiv'
-                        : 'Livandis Weinkeller • Lokaler Browser-Speicher (IndexedDB)';
+                        ? `${displayName} • Cloud-Sync (GitHub Gist) aktiv`
+                        : `${displayName} • Lokaler Browser-Speicher (IndexedDB)`;
                 }
             } else if (cloudSyncConfig.enabled) {
                 const tStr = cloudSyncConfig.lastSyncAt
@@ -2652,13 +2758,13 @@
                 btnForce?.classList.add('hidden');
                 btnDisconnect?.classList.add('hidden');
                 if (footerInfo) {
-                    footerInfo.textContent = `Livandis Weinkeller • ${cloudSyncState === 'error' ? 'Cloud-Sync Fehler — lokal gesichert' : 'Cloud-Sync (GitHub Gist) aktiv'}`;
+                    footerInfo.textContent = `${displayName} • ${cloudSyncState === 'error' ? 'Cloud-Sync Fehler — lokal gesichert' : 'Cloud-Sync (GitHub Gist) aktiv'}`;
                 }
             } else {
                 if (menuTime) menuTime.textContent = 'Lokaler Browser-Speicher (IndexedDB) aktiv';
                 btnForce?.classList.add('hidden');
                 btnDisconnect?.classList.add('hidden');
-                if (footerInfo) footerInfo.textContent = 'Livandis Weinkeller • Lokale Offline-Datenbank (IndexedDB)';
+                if (footerInfo) footerInfo.textContent = `${displayName} • Lokale Offline-Datenbank (IndexedDB)`;
             }
         }
 
@@ -2754,7 +2860,8 @@
                 if (text.trim()) {
                     const parsed = JSON.parse(text);
                     const fileWines = Array.isArray(parsed) ? parsed : (parsed.wines || []);
-                    if ((Array.isArray(fileWines) && fileWines.length > 0) || (Array.isArray(parsed?.wishlist) && parsed.wishlist.length > 0)) {
+                    const hasCustomName = Boolean(parsed && typeof parsed.cellarName === 'string' && parsed.cellarName.trim());
+                    if ((Array.isArray(fileWines) && fileWines.length > 0) || (Array.isArray(parsed?.wishlist) && parsed.wishlist.length > 0) || hasCustomName) {
                         await applyImportedPayload(parsed);
                     }
                 }
@@ -3164,7 +3271,7 @@
 
             try {
                 const remotePayload = await fetchRemoteGistObject();
-                const hasLocalData = allWines.length > 0 || wishlistItems.length > 0;
+                const hasLocalData = allWines.length > 0 || wishlistItems.length > 0 || cellarName !== DEFAULT_CELLAR_NAME;
                 const localRev = Number(localDataUpdatedAt) || 0;
                 const lastSyncedRev = Number(cloudSyncConfig.lastRemoteRevision) || 0;
 
@@ -3186,7 +3293,8 @@
                     (remotePayload.exportedAt ? new Date(remotePayload.exportedAt).getTime() : 0);
                 const remoteHasData = Boolean(
                     (Array.isArray(remotePayload.wines) && remotePayload.wines.length > 0) ||
-                    (Array.isArray(remotePayload.wishlist) && remotePayload.wishlist.length > 0)
+                    (Array.isArray(remotePayload.wishlist) && remotePayload.wishlist.length > 0) ||
+                    (typeof remotePayload.cellarName === 'string' && remotePayload.cellarName.trim() && sanitizeCellarName(remotePayload.cellarName) !== DEFAULT_CELLAR_NAME)
                 );
 
                 if (remoteRev > localRev || (!hasLocalData && lastSyncedRev === 0 && remoteHasData)) {
@@ -3285,7 +3393,7 @@
                             'Content-Type': 'application/json'
                         },
                         body: JSON.stringify({
-                            description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
+                            description: `${sanitizeCellarName(cellarName)} — Automatische Cloud-Synchronisierung`,
                             files: {
                                 [fileName]: { content: compactJson }
                             }
@@ -3363,7 +3471,7 @@
                                 'Content-Type': 'application/json'
                             },
                             body: JSON.stringify({
-                                description: 'Livandis Weinkeller — Automatische Cloud-Synchronisierung',
+                                description: `${sanitizeCellarName(cellarName)} — Automatische Cloud-Synchronisierung`,
                                 public: false,
                                 files: {
                                     'livandis-weinkeller.json': { content: compactJson }
@@ -4698,6 +4806,7 @@
         }
 
         function refreshAllUI() {
+            applyCellarNameToUI();
             renderCellarDashboards();
             renderRecentActivityStrip();
             updateVerflosseneBadge();
@@ -5601,7 +5710,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `livandis-weinkeller-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.download = `${slugifyCellarName(cellarName)}-backup-${new Date().toISOString().slice(0, 10)}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -5636,6 +5745,7 @@
 
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const displayName = sanitizeCellarName(cellarName);
             const totalBottles = inStock.reduce((sum, w) => sum + (Number(w.bottles) || 0), 0);
             const dateStr = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -5644,7 +5754,7 @@
             doc.setTextColor(232, 205, 140);
             doc.setFont('times', 'bold');
             doc.setFontSize(20);
-            doc.text('Livandis Weinkeller', 18, 22);
+            doc.text(displayName, 18, 22);
             doc.setTextColor(246, 242, 235);
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(9.5);
@@ -5718,9 +5828,9 @@
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8);
                 doc.setTextColor(130, 120, 122);
-                doc.text(`Livandis Weinkeller • Seite ${p} von ${pageCount}`, 105, 290, { align: 'center' });
+                doc.text(`${displayName} • Seite ${p} von ${pageCount}`, 105, 290, { align: 'center' });
             }
-            doc.save(`livandis-weinkarte-${new Date().toISOString().slice(0, 10)}.pdf`);
+            doc.save(`${slugifyCellarName(displayName)}-weinkarte-${new Date().toISOString().slice(0, 10)}.pdf`);
             showToast('PDF-Weinkarte wurde erstellt.', 'success');
         }
 
@@ -6003,6 +6113,19 @@
         function bindAllEvents() {
             const backupMenu = document.getElementById('backupDropdownMenu');
             const btnBackupMenu = document.getElementById('btnBackupMenu');
+
+            // Editierbarer Keller-Name in der Kopfzeile
+            document.getElementById('btnEditCellarTitle')?.addEventListener('click', startEditingCellarTitle);
+            document.getElementById('cellarTitleForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                finishEditingCellarTitle(true);
+            });
+            document.getElementById('btnSaveCellarTitle')?.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+            });
+            document.getElementById('cellarTitleInput')?.addEventListener('blur', () => {
+                finishEditingCellarTitle(true);
+            });
 
             // Kopfzeile links/Icons
             document.getElementById('btnOpenActivityModal')?.addEventListener('click', () => openActivityModal('drunk'));
@@ -6297,12 +6420,18 @@
             ];
             for (const [modalId, closeFn] of modalClosers) {
                 const el = document.getElementById(modalId);
-                el?.addEventListener('click', (e) => { if (e.target === el) closeFn(); });
+                el?.addEventListener('click', (e) => {
+                    if (e.target === el) closeFn();
+                });
             }
 
-            // Escape schließt offene Modals
+            // Escape schließt offene Modals (oder bricht das Umbenennen ab)
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
+                if (isEditingCellarTitle) {
+                    finishEditingCellarTitle(false);
+                    return;
+                }
                 for (const [modalId, closeFn] of modalClosers) {
                     const el = document.getElementById(modalId);
                     if (el && !el.classList.contains('hidden')) closeFn();
@@ -6338,9 +6467,20 @@
 
         async function initApp() {
             try {
+                const lsName = safeLocalStorageGet(CELLAR_NAME_LS_KEY);
+                if (lsName && lsName.trim()) {
+                    cellarName = sanitizeCellarName(lsName);
+                }
+
                 try {
                     await openDatabase();
                     allWines = await dbGetAllWines();
+
+                    const savedCellarName = await dbGetMeta('cellarName');
+                    if (typeof savedCellarName === 'string' && savedCellarName.trim() && !lsName) {
+                        cellarName = sanitizeCellarName(savedCellarName);
+                        safeLocalStorageSet(CELLAR_NAME_LS_KEY, cellarName);
+                    }
 
                     const savedWishlist = await dbGetMeta('wishlist');
                     if (Array.isArray(savedWishlist)) wishlistItems = savedWishlist.map(normalizeWishlistRecord);
